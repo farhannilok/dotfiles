@@ -5,7 +5,7 @@ return {
         gaps_in     = 3, -- between windows (the visible gap is 2x this)
         gaps_out    = 6, -- between windows and screen edges
         border_size = 2,
-        rounding    = 6,
+        rounding    = 0,
 
         -- Darken behind layers with dim_around (0 = off, 1 = black).
         dim_around = 0.3,

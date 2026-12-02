@@ -59,8 +59,8 @@
         "format-warning": "{usage}% 󰻠",
         "format-critical": "{usage}% 󰻠",
         "states": { "warning": 85, "critical": 95 },
-        "tooltip-format": "CPU {usage}% · load {load} · click: htop",
-        "on-click": "kitty --class hypr-top -e htop"
+        "tooltip-format": "CPU {usage}% · load {load} · click: btop",
+        "on-click": "kitty --class hypr-top -e btop"
     },
     "memory": {
         "interval": 15,
@@ -68,8 +68,8 @@
         "format-warning": "{percentage}% 󰍛",
         "format-critical": "{percentage}% 󰍛",
         "states": { "warning": 80, "critical": 92 },
-        "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB · swap {swapUsed:0.1f} GiB · click: htop",
-        "on-click": "kitty --class hypr-top -e htop"
+        "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB · swap {swapUsed:0.1f} GiB · click: btop",
+        "on-click": "kitty --class hypr-top -e btop"
     },
 
     // Tray icons from apps (Chrome, Slack, Solaar...), next to the workspace

@@ -4,6 +4,8 @@
 hl.config({
     dwindle = {
         preserve_split = true, -- You probably want this
+        -- New windows always go right (or below), wherever the mouse is.
+        force_split    = 2,
     },
 })
 

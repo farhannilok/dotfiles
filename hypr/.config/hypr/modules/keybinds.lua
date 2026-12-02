@@ -1,7 +1,7 @@
 -- Key and mouse bindings. See https://wiki.hypr.land/configuring/core/binds/
 --
 -- Every bind carries a description, "Category: what it does", which the
--- cheat sheet (SUPER+/, hypr-keys) reads from the running Hyprland, so it is
+-- cheat sheet (SUPER+K, hypr-keys) reads from the running Hyprland, so it is
 -- always in sync. For a family of keys (arrows, 1..0), only the first gets a
 -- description, with "|label" naming the whole family: "Windows: Focus|arrows".
 
@@ -28,22 +28,29 @@ local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 bind(mainMod .. " + Return",         run(programs.terminal),            "Apps: Terminal")
 bind(mainMod .. " + SHIFT + Return", run(bin .. "hypr-dropdown"),       "Apps: Drop-down terminal (toggle)")
 bind(mainMod .. " + E",              run(programs.fileManager),         "Apps: File manager")
+bind(mainMod .. " + SHIFT + B",      run(bin .. "hypr-browser"),        "Apps: Browser (Chromium, else the default)")
 bind(mainMod .. " + space",          run(programs.menu),                "Apps: App launcher")
 bind(mainMod .. " + period",         run("rofimoji --action copy --skin-tone neutral"), "Apps: Emoji / symbols (copies)")
 bind(mainMod .. " + equal",          run(bin .. "hypr-calc"),           "Apps: Calculator")
 bind(mainMod .. " + SHIFT + V",      run(bin .. "hypr-clipboard"),      "Apps: Clipboard history")
 bind(mainMod .. " + SHIFT + C",      run("c=$(hyprpicker -a -f hex) && notify-send -a 'Color picker' \"$c\" 'Copied to clipboard'"),
                                                                         "Apps: Color picker (copies the hex code)")
-bind(mainMod .. " + slash",          run(bin .. "hypr-keys"),           "Apps: Keybinding cheat sheet")
+bind(mainMod .. " + K",              run(bin .. "hypr-keys"),           "Apps: Keybinding cheat sheet")
+bind(mainMod .. " + W",              run(bin .. "hypr-wallpaper pick"), "Apps: Wallpaper picker (preview, then Enter)")
 
 -- --- Windows --------------------------------------------------------------------
 
-local closeWindowBind = bind(mainMod .. " + C", hl.dsp.window.close(), "Windows: Close window")
+local closeWindowBind = bind(mainMod .. " + Q", hl.dsp.window.close(), "Windows: Close window")
 -- closeWindowBind:set_enabled(false)
 bind(mainMod .. " + V",   hl.dsp.window.float({ action = "toggle" }), "Windows: Toggle floating")
 bind(mainMod .. " + P",   hl.dsp.window.pseudo(),                     "Windows: Pseudo-tile")
 bind(mainMod .. " + J",   hl.dsp.layout("togglesplit"),               "Windows: Toggle split direction") -- dwindle only
 bind(mainMod .. " + Tab", run(bin .. "hypr-windows"),                 "Windows: Window switcher (all workspaces)")
+-- Maximize: fills the workspace but keeps the bar and gaps (not true fullscreen).
+bind(mainMod .. " + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), "Windows: Full screen window (bar stays visible)")
+-- Next window on this workspace; a maximized window hands its space over
+-- (misc.on_focus_under_fullscreen in misc.lua).
+bind("ALT + Tab", hl.dsp.window.cycle_next(), "Windows: Next window on this workspace")
 
 -- Move focus / swap with the neighbour (also across monitors)
 bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }),  "Windows: Move focus|arrows")
@@ -106,6 +113,7 @@ bind(mainMod .. " + Escape",    run(bin .. "hypr-power menu"),    "System: Power
 bind(mainMod .. " + M",         run("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"),
                                                                   "System: Exit Hyprland")
 bind(mainMod .. " + SHIFT + T", run(bin .. "hypr-theme toggle"),  "System: Switch light / dark theme")
+bind(mainMod .. " + CTRL + T",  run(bin .. "hypr-theme pick"),    "System: Pick a theme (light, dark, tokyo-night)")
 bind(mainMod .. " + SHIFT + R", run(bin .. "hypr-reload"),        "System: Reload all configs")
 
 -- --- Media keys (work on the lock screen too) -------------------------------------

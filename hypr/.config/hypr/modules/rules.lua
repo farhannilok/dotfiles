@@ -65,12 +65,37 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    name  = "float-htop",
+    name  = "float-bluetui",
+    match = { class = "^hypr-bluetui$" },
+
+    float  = true,
+    size   = "900 560",
+    center = true,
+})
+
+hl.window_rule({
+    name  = "float-btop",
     match = { class = "^hypr-top$" },
 
     float  = true,
     size   = "1000 640",
     center = true,
+})
+
+-- Calendar popup (click the Waybar clock, hypr-calendar): a GTK layer, shown
+-- and hidden instantly like a menu, no fade.
+hl.layer_rule({
+    name    = "calendar-no-anim",
+    match   = { namespace = "^hypr-calendar$" },
+    no_anim = true,
+})
+
+-- Wallpaper cross-fade (hypr-wallpaper): it fades itself; no open/close
+-- animation from Hyprland, or the old image would visibly slide.
+hl.layer_rule({
+    name    = "wallpaper-fade-no-anim",
+    match   = { namespace = "^hypr-wallpaper-fade$" },
+    no_anim = true,
 })
 
 -- Drop-down terminal (SUPER+SHIFT+Enter, hypr-dropdown): floating, top-center below the

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Undo ./install.sh: remove the symlinks, restore backed-up files, remove
-# directories it created, and remove packages / the PPA it installed.
+# directories and downloads it created, undo the system changes (boot to the
+# lock screen, login shell, services), and remove the packages and package
+# repositories (PPA / COPR) it installed.
 #
 # Usage: ./uninstall.sh [--dry-run] [--keep-packages] [--yes]
 #
 #   --dry-run         Show what would happen, change nothing.
-#   --keep-packages   Leave apt packages and the PPA installed.
+#   --keep-packages   Leave packages and package repositories installed.
 #   --yes             Don't ask before removing packages.
 #
 # Only things recorded in ~/.local/state/yonko/changes.log are
@@ -34,7 +36,7 @@ run() {
     fi
 }
 
-usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -166,62 +168,142 @@ remove_dirs() {
 }
 
 # ---------------------------------------------------------------------------
-# 4. Remove packages and PPA install.sh added
+# 4. Undo system changes (boot to the lock screen, shell, services) and
+#    remove downloads
+# ---------------------------------------------------------------------------
+
+revert_system() {
+    local type a b
+    # Display managers disabled for boot-to-lock-screen: enable them again.
+    while IFS=$'\t' read -r type a; do
+        log "Re-enabling the login screen: $a"
+        run sudo systemctl enable "$a" || warn "Couldn't enable $a"
+    done < <(entries dm)
+    # System files install.sh created (autologin, apt pin, PAM file).
+    while IFS=$'\t' read -r type a; do
+        [[ -e "$a" ]] || continue
+        log "Removing $a"
+        run sudo rm -f "$a"
+        # Only our own systemd drop-in folder; never a shared /etc folder.
+        [[ "$(dirname "$a")" == /etc/systemd/system/*.service.d ]] \
+            && { run sudo rmdir "$(dirname "$a")" 2>/dev/null || true; }
+    done < <(entries sysfile)
+    # System files it changed: put the originals back.
+    while IFS=$'\t' read -r type a b; do
+        [[ -e "$b" ]] || { warn "Backup missing, can't restore: $b"; continue; }
+        log "Restoring $a"
+        run sudo mv -f "$b" "$a"
+    done < <(entries sysbackup)
+    # Services it enabled.
+    while IFS=$'\t' read -r type a; do
+        log "Disabling $a (enabled by install.sh)"
+        run sudo systemctl disable "$a" || true
+    done < <(entries service)
+    # Login shell it changed (oldest entry = the original shell).
+    a="$(awk -F'\t' '$1 == "shell" {print $2; exit}' "$STATE_LOG")"
+    if [[ -n "$a" ]]; then
+        log "Restoring login shell: $a"
+        run sudo usermod -s "$a" "$USER" || warn "Couldn't restore the login shell."
+    fi
+    [[ -d /run/systemd/system ]] && { run sudo systemctl daemon-reload || true; }
+    return 0
+}
+
+remove_files() {
+    local type a
+    while IFS=$'\t' read -r type a; do
+        [[ -e "$a" || -L "$a" ]] || continue
+        log "Removing ${a/#$HOME/\~}"
+        run rm -rf "$a"
+    done < <(entries file)
+    command -v fc-cache >/dev/null && (( ! DRY_RUN )) && fc-cache -f >/dev/null 2>&1 || true
+}
+
+# ---------------------------------------------------------------------------
+# 5. Remove packages and package repositories install.sh added
 # ---------------------------------------------------------------------------
 
 PACKAGES_REMOVED=1
 
-remove_packages() {
-    local type pkg pkgs=() ppas=()
+# Recorded packages of one manager that are still installed.
+recorded_packages() {
+    local mgr="$1" type pkg seen=" "
     while IFS=$'\t' read -r type pkg; do
-        dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" \
-            && [[ ! " ${pkgs[*]} " == *" $pkg "* ]] && pkgs+=("$pkg")
-    done < <(entries apt)
-    while IFS=$'\t' read -r type pkg; do
-        [[ ! " ${ppas[*]} " == *" $pkg "* ]] && ppas+=("$pkg")
-    done < <(entries ppa)
+        [[ "$seen" == *" $pkg "* ]] && continue
+        seen+="$pkg "
+        case "$mgr" in
+            apt)    dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" ;;
+            dnf)    rpm -q "$pkg" >/dev/null 2>&1 ;;
+            pacman) pacman -Qq "$pkg" >/dev/null 2>&1 ;;
+        esac && printf '%s\n' "$pkg"
+    done < <(entries "$mgr")
+    return 0
+}
 
-    if (( ${#pkgs[@]} == 0 && ${#ppas[@]} == 0 )); then
-        log "No packages or PPAs to remove."
+remove_packages() {
+    local mgr pkgs=() repos=() type r yes=()
+    if command -v apt-get >/dev/null; then mgr=apt
+    elif command -v dnf >/dev/null; then mgr=dnf
+    elif command -v pacman >/dev/null; then mgr=pacman
+    else return 0; fi
+    mapfile -t pkgs < <(recorded_packages "$mgr")
+    while IFS=$'\t' read -r type r; do repos+=("$type:$r"); done < <(entries ppa; entries copr)
+
+    if (( ${#pkgs[@]} == 0 && ${#repos[@]} == 0 )); then
+        log "No packages or repositories to remove."
         return
     fi
-
     if (( KEEP_PACKAGES )); then
-        log "Keeping packages (--keep-packages): ${pkgs[*]:-none} ${ppas[*]:-}"
+        log "Keeping packages (--keep-packages): ${pkgs[*]:-none} ${repos[*]:-}"
         PACKAGES_REMOVED=0
         return
     fi
+
+    # Repositories first: removing them needs tools (add-apt-repository,
+    # dnf copr) that may be among the packages removed below.
+    local apt_changed=0
+    for r in "${repos[@]}"; do
+        log "Removing ${r#*:}"
+        case "$r" in
+            ppa:*)  run sudo add-apt-repository --remove -y "${r#ppa:}" || warn "Couldn't remove ${r#ppa:}"; apt_changed=1 ;;
+            copr:*) run sudo dnf copr remove -y "${r#copr:}" || run sudo dnf copr disable -y "${r#copr:}" || warn "Couldn't remove COPR ${r#copr:}" ;;
+        esac
+    done
+    (( apt_changed )) && { run sudo apt-get update || true; }
 
     if (( ${#pkgs[@]} )); then
         log "Packages installed by install.sh: ${pkgs[*]}"
         if [[ " ${pkgs[*]} " == *" hyprland "* && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
             warn "You are running Hyprland. It keeps running, but you won't be able to log back into it."
         fi
-        if (( DRY_RUN )); then
-            apt-get -s purge --auto-remove "${pkgs[@]}" 2>/dev/null \
-                | awk '/^Purg/{print "   [dry-run] purge " $2}'
-        else
-            local yes=()
-            (( ASSUME_YES )) && yes=(-y)
-            # apt shows the full list and asks for confirmation (unless --yes).
-            if ! sudo apt-get purge --auto-remove "${yes[@]}" "${pkgs[@]}"; then
-                warn "Package removal cancelled or failed; keeping them recorded for next time."
-                PACKAGES_REMOVED=0
-                return
-            fi
+        (( ASSUME_YES )) && yes=(-y)
+        local ok=1
+        case "$mgr" in
+            apt)
+                if (( DRY_RUN )); then
+                    apt-get -s purge --auto-remove "${pkgs[@]}" 2>/dev/null \
+                        | awk '/^Purg/{print "   [dry-run] purge " $2}'
+                else
+                    sudo apt-get purge --auto-remove "${yes[@]}" "${pkgs[@]}" || ok=0
+                fi ;;
+            dnf)
+                run sudo dnf remove "${yes[@]}" "${pkgs[@]}" || ok=0 ;;
+            pacman)
+                (( ASSUME_YES )) && yes=(--noconfirm)
+                run sudo pacman -Rns "${yes[@]}" "${pkgs[@]}" || ok=0 ;;
+        esac
+        if (( ! ok )); then
+            warn "Package removal cancelled or failed; keeping them recorded for next time."
+            PACKAGES_REMOVED=0
+            return
         fi
     fi
 
-    for pkg in "${ppas[@]}"; do
-        log "Removing $pkg"
-        run sudo add-apt-repository --remove -y "$pkg"
-    done
-    (( ${#ppas[@]} )) && run sudo apt-get update
     return 0
 }
 
 # ---------------------------------------------------------------------------
-# 5. Finish
+# 6. Finish
 # ---------------------------------------------------------------------------
 
 finish_log() {
@@ -234,7 +316,7 @@ finish_log() {
     else
         # Keep only the package lines so a later run can still remove them.
         local tmp="$STATE_LOG.tmp"
-        awk -F'\t' '$1 == "apt" || $1 == "ppa"' "$STATE_LOG" > "$tmp"
+        awk -F'\t' '$1 ~ /^(apt|dnf|pacman|ppa|copr)$/' "$STATE_LOG" > "$tmp"
         mv "$tmp" "$STATE_LOG"
     fi
 }
@@ -271,10 +353,12 @@ if [[ ! -f "$STATE_LOG" ]]; then
 fi
 
 clean_theme
+revert_system
 unlink_all
 restore_backups
+remove_files
 remove_dirs
-command -v apt-get >/dev/null && remove_packages
+remove_packages
 finish_log
 reload_hyprland
 log "Done."

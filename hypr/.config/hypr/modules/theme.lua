@@ -8,7 +8,7 @@
 --
 -- Switch themes with `hypr-theme light|dark|toggle` (SUPER+SHIFT+T).
 
-local DEFAULT = "light"
+local DEFAULT = "tokyo-night"
 
 -- ~/.local/state/yonko/theme, written by hypr-theme.
 local function saved_name()

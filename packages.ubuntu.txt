@@ -1,46 +1,73 @@
 # apt packages installed by ./install.sh when "Ubuntu" is chosen.
 # One per line. Blank lines and # comments are ignored.
+# Installed with --no-install-recommends: only what's listed (and what it
+# strictly depends on). Hyprland comes from ppa:cppiber/hyprland.
 
-# Hyprland ecosystem (from ppa:cppiber/hyprland on Ubuntu)
+# Hyprland ecosystem
 hyprland
 xdg-desktop-portal-hyprland
-hyprland-qtutils
+xdg-desktop-portal-gtk
+hyprland-guiutils
 hyprlock
 hypridle
+hyprpaper
+hyprpicker
+hyprpolkitagent
 
-# Apps referenced by the config
+# Terminal, bar, launcher + menus, notifications
 kitty
 waybar
-nautilus
-# Audio mixer (Waybar right-click on volume/mic), opens in kitty
-pulsemixer
-# Screenshots (grim/slurp), screen freeze + color picker (hyprpicker), annotation (swappy)
-grim
-slurp
-hyprpicker
-swappy
-# Copy text from the screen (SUPER+SHIFT+X): OCR engine + English
-tesseract-ocr
-tesseract-ocr-eng
-
-# Notifications (+ notify-send for scripts)
-mako-notifier
-libnotify-bin
-
-# Used by keybinds (wpctl, brightness, media keys)
-wireplumber
-brightnessctl
-playerctl
-
-# Launcher and menus: rofi; emoji picker; calculator engine
 rofi
 rofimoji
 qalc
+mako-notifier
+libnotify-bin
 
-# Clipboard: copy from menus (emoji, calculator) + history (SUPER+SHIFT+V)
+# Audio, brightness, media keys; mixer on the volume right-click
+pipewire-pulse
+wireplumber
+brightnessctl
+playerctl
+pulsemixer
+
+# Clipboard history, screenshots, color picker, screen OCR (SUPER+SHIFT+X)
 wl-clipboard
 cliphist
+grim
+slurp
+swappy
+tesseract-ocr
+tesseract-ocr-eng
 
-# Dotfiles tooling
+# Apps on keybinds / bar clicks
+btop
+nautilus
+
+# Network (Wi-Fi menu, nmtui) and Bluetooth (bluetui is downloaded)
+network-manager
+bluez
+
+# Calendar popup + wallpaper fade (Python GTK 3 + layer-shell)
+python3-gi
+gir1.2-gtk-3.0
+gir1.2-gtklayershell-0.1
+python3-gi-cairo
+
+# App passwords (VS Code, browsers), unlocked by the lock screen password
+gnome-keyring
+libpam-gnome-keyring
+
+# Shell
+zsh
+starship
+zsh-autosuggestions
+zsh-syntax-highlighting
+lsd
+
+# Installer tooling (font download, linking)
 git
 stow
+curl
+ca-certificates
+xz-utils
+fontconfig

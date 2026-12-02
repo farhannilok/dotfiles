@@ -6,7 +6,8 @@ theme that switch everything at once.
 
 > Work in progress.
 
-- **Target:** Ubuntu 26.04, Hyprland 0.57 (Lua config, `hyprland.lua`)
+- **Target:** Ubuntu 26.04, Fedora 45, Arch; Hyprland 0.57 (Lua config,
+  `hyprland.lua`). One `./install.sh` on a fresh install gives the whole setup.
 - **Light on resources:** no blur on windows, opaque windows, no shadows, short
   animations, plain background color, event-driven bar modules, no
   always-running launcher daemon.
@@ -23,13 +24,17 @@ theme that switch everything at once.
 | Lock / idle     | hyprlock / hypridle                    |
 | Screenshots     | grim + slurp, swappy (annotate), hyprpicker, tesseract (OCR) |
 | Clipboard       | cliphist + wl-clipboard                |
-| Shell prompt    | zsh + oh-my-zsh, custom `yonko-zsh` theme |
+| Wallpaper       | hyprpaper + `hypr-wallpaper` (picker, cross-fade) |
+| Shell           | zsh + Starship (autosuggestions, syntax highlighting) |
 | File manager    | Nautilus                               |
-| Themes          | `hypr-theme` (light / dark)            |
+| Bluetooth       | bluetui (in kitty)                     |
+| Browser         | Chromium (optional)                    |
+| Login           | auto-login on tty1 → hyprlock (optional) |
+| Themes          | `hypr-theme` (light / dark / tokyo-night) |
 
 ## Keybindings
 
-`SUPER` is the Windows key. **SUPER + /** shows all of these in a searchable
+`SUPER` is the Windows key. **SUPER + K** shows all of these in a searchable
 cheat sheet, read live from Hyprland (`hypr-keys`; `hypr-keys --print` in a
 terminal).
 
@@ -40,13 +45,15 @@ terminal).
 | SUPER + Enter | terminal (kitty) |
 | SUPER + SHIFT + Enter | drop-down terminal (toggle; keeps its session) |
 | SUPER + E | file manager (Nautilus) |
+| SUPER + SHIFT + B | browser (Chromium, else your default) |
+| SUPER + W | wallpaper picker (preview, Enter applies with a fade) |
 | SUPER + = | calculator |
 | SUPER + . | emoji / symbols |
 | SUPER + SHIFT + V | clipboard history |
 | SUPER + SHIFT + C | color picker (copies the hex code) |
-| SUPER + / | keybinding cheat sheet |
+| SUPER + K | keybinding cheat sheet |
 | **Windows** | |
-| SUPER + C | close window |
+| SUPER + Q | close window |
 | SUPER + V | toggle floating |
 | SUPER + P | pseudo-tile |
 | SUPER + J | toggle split direction |
@@ -92,37 +99,51 @@ cd ~/yonko
 
 `install.sh`:
 
-1. Asks which distro you're on (the detected one is preselected) and installs
-   anything missing from `packages.<distro>.txt`.
-2. Removes leftover links to files that were deleted from the repo.
-3. Moves any existing file that would block a link to `<file>.bak.<timestamp>`.
-4. Symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
-5. Generates the active theme's color files (`hypr-theme apply`).
-6. Reloads everything (`hypr-reload`) and reports config errors.
+1. Asks which distro you're on (the detected one is preselected), then three
+   questions: boot straight to the lock screen, install Chromium, make zsh your
+   login shell (all default to yes).
+2. Installs anything missing from `packages.<distro>.txt`, without
+   recommended/weak extras, so only what the desktop uses ends up installed.
+3. Downloads what the distro doesn't package, only if still missing:
+   JetBrainsMono Nerd Font (`~/.local/share/fonts`), and starship, bluetui,
+   pulsemixer (`~/.local/bin`). Versions are pinned at the top of `install.sh`.
+4. Removes leftover links to files that were deleted from the repo, moves any
+   existing file that would block a link to `<file>.bak.<timestamp>`, and
+   symlinks every package into `$HOME` with [GNU Stow](https://www.gnu.org/software/stow/).
+5. Generates the active theme's color files (`hypr-theme apply`), sets the
+   monospace font, enables Bluetooth (and NetworkManager if no other network
+   service runs).
+6. Sets the login shell and boot-to-lock-screen if chosen (see
+   [Boot to the lock screen](#boot-to-the-lock-screen-optional-no-login-manager)).
+7. Reloads everything (`hypr-reload`) when run inside Hyprland.
 
 It is safe to re-run, and records every change in
 `~/.local/state/yonko/changes.log` so `uninstall.sh` can undo it.
 
-| Option          | Effect                                               |
-| --------------- | ---------------------------------------------------- |
-| `--dry-run`     | show what would happen, change nothing               |
-| `--distro NAME` | `ubuntu`, `arch`, `fedora` or `none`; skips the menu |
-| `--no-packages` | same as `--distro none`: only link dotfiles          |
-| `<pkg> ...`     | link only these packages (e.g. `hypr`)               |
+| Option           | Effect                                               |
+| ---------------- | ---------------------------------------------------- |
+| `--dry-run`      | show what would happen, change nothing               |
+| `--distro NAME`  | `ubuntu`, `arch`, `fedora` or `none`; skips the menu |
+| `--no-packages`  | same as `--distro none`: only link dotfiles          |
+| `--yes`          | answer every question with its default               |
+| `--no-boot-lock` | keep your current login screen                       |
+| `--no-chromium`  | don't install Chromium                               |
+| `--no-shell`     | don't change the login shell                         |
+| `<pkg> ...`      | link only these packages (e.g. `hypr`)               |
 
-| Distro | Packages |
-| ------ | -------- |
-| Ubuntu | [`packages.ubuntu.txt`](packages.ubuntu.txt); adds `ppa:cppiber/hyprland` if missing |
-| Arch   | not yet: install packages yourself, linking still works |
-| Fedora | not yet: install packages yourself, linking still works |
+| Distro | Packages | Extra repository |
+| ------ | -------- | ---------------- |
+| Ubuntu | [`packages.ubuntu.txt`](packages.ubuntu.txt) (`apt --no-install-recommends`) | `ppa:cppiber/hyprland`; Chromium from `ppa:xtradeb/apps` (pinned: only Chromium) |
+| Fedora | [`packages.fedora.txt`](packages.fedora.txt) (`dnf --setopt=install_weak_deps=False`) | COPR `sdegler/hyprland` |
+| Arch   | [`packages.arch.txt`](packages.arch.txt) (`pacman -Syu --needed`) | none |
 
 To add a distro: create `packages.<id>.txt` and an `install_packages_<id>`
 function in `install.sh` (and the matching removal in `uninstall.sh`).
 
-The zsh prompt also needs zsh and oh-my-zsh, which `install.sh` doesn't install.
-The `zsh` package is only linked once oh-my-zsh is installed (linking it first
-would create `~/.oh-my-zsh` and block the oh-my-zsh installer). If the prompt
-isn't in use yet, `install.sh` ends by listing the steps to set it up.
+**Shell:** `~/.zshrc`, `~/.zprofile` and `~/.config/starship.toml` come from
+the `zsh` package (plain zsh, no framework). Put machine-specific lines (nvm,
+cargo, work aliases...) in `~/.zshrc.local` / `~/.zprofile.local`; they are
+loaded at the end.
 
 ### Re-linking
 
@@ -178,7 +199,7 @@ rarely; no custom scripts run in the background.
 | Pill | Shows | Click | Scroll | Right-click |
 | --- | --- | --- | --- | --- |
 | Privacy | only while the mic or screen sharing is in use | — | — | — |
-| CPU / RAM | `20% 󰻠  32% 󰍛` in one pill; a value's half darkens above 85% / 80% | htop | — | — |
+| CPU / RAM | `20% 󰻠  32% 󰍛` in one pill; a value's half darkens above 85% / 80% | btop | — | — |
 | Media | `󰏤` / `󰐊` while something plays (hover: title); hidden otherwise | play / pause | — | next (middle-click: previous) |
 | Volume | `60% 󰕾` | mute | ±5% | mixer (pulsemixer) |
 | Mic | `27% 󰍬` | mute | ±5% | mixer (pulsemixer) |
@@ -192,7 +213,7 @@ rarely; no custom scripts run in the background.
 
 The Wi-Fi menu (`hypr-wifi`) lists nearby networks, strongest first: pick one
 to connect (a password is asked only for new secured networks), or disconnect,
-rescan, or turn Wi-Fi on/off. The mixer, nmtui and htop open in kitty as
+rescan, or turn Wi-Fi on/off. The mixer, nmtui and btop open in kitty as
 centered floating windows.
 
 **Power modal** (power icon, or SUPER + Escape): four big buttons over the
@@ -247,6 +268,22 @@ runs while you use it (about 1 s).
 
 From a terminal: `hypr-screenshot area|screen|window|all|text [--delay N]`.
 
+## Wallpaper
+
+SUPER + W opens a grid of thumbnails (`hypr-wallpaper pick`). **Put your
+wallpapers in `~/Pictures/Wallpapers`** (jpg, png, webp); they show up the next
+time you open the picker. The repo's bundled images (`wallpapers/` package →
+`~/.local/share/yonko/wallpapers`) are added too, unless you already have one
+with the same name (`1-winding-road.webp` and `winding-road.jpg` count as the
+same). Enter applies the highlighted
+one with a cross-fade; Esc keeps the current one. The choice is remembered
+(`~/.local/state/yonko/wallpaper`) and restored at login.
+
+hyprpaper draws the wallpaper. It has no transitions, so `hypr-wallpaper set`
+fades the new image in on a layer just above the wallpaper (below all
+windows), switches hyprpaper underneath, then removes the layer. Without
+hyprpaper it falls back to awww.
+
 ## Lock screen and idle
 
 hyprlock: flat background, large light-weight clock, date, and a password
@@ -264,6 +301,29 @@ hypridle, started with Hyprland:
 Video playback pauses the timer. Suspend is off by default (commented out in
 `hypridle.conf`). `misc.allow_session_lock_restore` lets a new hyprlock take
 over if one ever crashes.
+
+### Boot to the lock screen (optional, no login manager)
+
+Power on → the hyprlock screen → your password unlocks the desktop *and*
+GNOME Keyring (so VS Code, Chromium etc. don't ask again). `install.sh` sets it
+up when you answer yes (the default):
+
+- `/etc/systemd/system/getty@tty1.service.d/autologin.conf`: tty1 logs in
+  automatically. Other TTYs (Ctrl+Alt+F2...) still ask for a password.
+- `~/.config/yonko/boot-to-lock`: tells `~/.zprofile` to replace the tty1
+  shell with `hypr-session`, which waits for the GPU and starts Hyprland with
+  `YONKO_LOCK_ON_START=1`, so `modules/autostart.lua` opens hyprlock before
+  anything else. No shell is ever left on tty1: leaving Hyprland returns to the
+  lock screen, and a failed start is retried (twice) and logged to
+  `~/.local/state/yonko/hyprland-start.log`. Every tty1 login is logged to
+  `~/.local/state/yonko/login.log`.
+- `/etc/pam.d/hyprlock`: `auth optional pam_gnome_keyring.so` (optional: it
+  can never stop you from unlocking).
+- The display manager (GDM, SDDM...) is disabled, not removed.
+
+Needs zsh as the login shell (install.sh sets it). `./uninstall.sh` undoes all
+of it; by hand: remove `autologin.conf` and the flag file, then
+`sudo systemctl enable gdm` (or your display manager).
 
 ## Themes
 
@@ -305,8 +365,8 @@ configs include:
 | rofi | `~/.config/rofi/theme.rasi` | `layout.rasi` |
 | hyprlock | `~/.config/hypr/hyprlock-theme.conf` | `hyprlock.conf` |
 | mako | `~/.config/mako/theme` | `config` (last line) |
+| btop | `~/.config/btop/themes/current.theme` | `btop.conf` (`color_theme = "current"`) |
 | GTK 4 | `~/.config/gtk-4.0/gtk.css` | GTK (both themes, chosen by color scheme) |
-| yonko-zsh | `~/.config/yonko-zsh/colors.zsh` | the prompt theme (only while `~/.zshrc` uses it) |
 
 Switching saves the choice in `~/.local/state/yonko/theme`, sets the
 GTK color scheme (GTK apps, browsers and Electron apps that follow the system
@@ -318,51 +378,18 @@ bad template changes nothing. GTK 3 apps use stock Adwaita (light or dark).
 To add a theme: copy `light.colors` / `light.lua` to `<name>.*`, edit, then
 `hypr-theme <name>`.
 
-## Shell prompt
+## Shell
 
-`zsh/.oh-my-zsh/custom/themes/yonko-zsh.zsh-theme`, selected by `ZSH_THEME="yonko-zsh"`
-in `~/.zshrc` (`.zshrc` itself isn't managed here). Two lines framed by a thin
-connector: info on top, what you type below.
+Plain zsh, no framework (`zsh` package): `~/.zshrc` sets history, completion
+(case-insensitive, menu), the `lsd` aliases, and loads zsh-autosuggestions and
+zsh-syntax-highlighting from the distro packages. The prompt is
+[Starship](https://starship.rs) (`~/.config/starship.toml`): folder, git branch
+(gray, with a branch icon) and status, `❯` that turns into `✗` on errors. It
+uses the terminal's colors, so it follows the theme through kitty.
 
-```
-╭─  Downloads
-╰─❯
-
-╭─  yonko/hypr   main ✚6 ●3 ?1 ⇡1
-╰─❯
-
-╭─  yonko   main ●1
-╰─✗ 1 ❯                     took 3.2s   user@host
-
-yonko ❯ git push            <- past prompts shrink to this
-```
-
-Icons come from the Nerd Font (a home icon replaces `~`). Colors follow the
-desktop theme in monochrome: greys for the frame, folder and branch, and the
-palette's status colors only for changes and errors. `hypr-theme` writes them
-to `~/.config/yonko-zsh/colors.zsh` (from `themes/templates/yonko-zsh.zsh`),
-only while `~/.zshrc` uses the theme; open shells switch at their next prompt.
-Without that file (e.g. another machine), it uses the terminal's 16 colors. Git: `✚` staged, `●` modified, `?` untracked,
-`✖` conflicts, `⇡`/`⇣` ahead/behind, `≡` stashes, `local` for a branch that was
-never pushed, yellow while rebasing or merging. Also when relevant: the Python
-virtualenv, background jobs `✦1`, `root`, and `took` for commands over 2 s.
-On the right of the input line: `user@host` (yellow with an SSH icon over SSH,
-red as root).
-
-- **Never slow:** `git status` runs in the background, so the prompt appears at
-  once even in big repos and the counts fill in a moment later.
-- **Transient:** once you press Enter, the prompt shrinks to `folder ❯ command`,
-  keeping scrollback compact.
-- **Readable failures:** a killed command shows its signal (`✗ INT` after
-  Ctrl+C) instead of a number like 130.
-
-Settings, in `~/.zshrc` before oh-my-zsh is sourced:
-
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `YONKO_ZSH_TRANSIENT` | `1` | `0` keeps past prompts in full |
-| `YONKO_ZSH_TOOK` | `2` | seconds a command must run before `took` shows |
-| `YONKO_ZSH_COLORS` | | recolor parts, e.g. `(folder blue err '#ff5555')`; roles: `frame folder branch faint ok err ssh root staged modified untracked conflict sync op venv` |
+Machine-specific lines go in `~/.zshrc.local` (and `~/.zprofile.local`), which
+aren't part of the repo. `~/.zprofile` also holds the boot-to-lock-screen
+start (see [Lock screen and idle](#lock-screen-and-idle)).
 
 ## Repository layout
 
@@ -376,7 +403,9 @@ Each top-level folder is a Stow package that mirrors `$HOME`:
 | `kitty`  | `~/.config/kitty/`             | terminal |
 | `rofi`   | `~/.config/rofi/`              | launcher layout, power modal |
 | `mako`   | `~/.config/mako/`              | notifications |
-| `zsh`    | `~/.oh-my-zsh/custom/themes/`  | prompt theme |
+| `btop`   | `~/.config/btop/`              | system monitor |
+| `zsh`    | `~/.zshrc`, `~/.zprofile`, `~/.config/starship.toml` | shell, prompt, boot to lock screen |
+| `wallpapers` | `~/.local/share/yonko/wallpapers/` | bundled wallpapers |
 
 ### Scripts (`bin/.local/bin/`)
 
@@ -445,9 +474,7 @@ Done:
 - [x] Screenshots, clipboard history, color picker
 - [x] GTK apps
 - [x] Light and dark themes, `hypr-theme` switcher
-- [x] zsh prompt
+- [x] zsh + Starship, wallpaper picker with fade, bluetui
+- [x] One-command install on Ubuntu, Fedora and Arch (tested in containers)
+- [x] Boot straight to the lock screen; keyring unlocked by it
 
-Not yet:
-
-- [ ] Package lists for Arch and Fedora
-- [ ] Managing `~/.zshrc` (and installing oh-my-zsh + plugins)
