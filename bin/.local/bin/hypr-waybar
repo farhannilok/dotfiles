@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Start Waybar with the active theme's bar layout.
+#
+# Usage: hypr-waybar [waybar args...]
+#
+# A theme whose palette (themes/<name>.colors) sets `layout = <name>` gets
+# ~/.config/waybar/<name>/config.jsonc + style.css (e.g. tokyo-night uses
+# waybar/omarchy/). Themes without it get the default
+# ~/.config/waybar/config.jsonc + style.css. Used by Hyprland's autostart,
+# hypr-reload and hypr-theme.
+
+set -uo pipefail
+
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+THEMES="${HYPR_THEMES_DIR:-$CFG/hypr/themes}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/yonko/theme"
+
+theme=""
+[[ -f "$STATE" ]] && read -r theme < "$STATE"
+layout=""
+if [[ -n "$theme" && -f "$THEMES/$theme.colors" ]]; then
+    layout="$(sed -n 's/^[[:space:]]*layout[[:space:]]*=[[:space:]]*\([A-Za-z0-9_-]*\).*/\1/p' "$THEMES/$theme.colors" | head -n1)"
+fi
+
+dir="$CFG/waybar/$layout"
+if [[ -n "$layout" && -f "$dir/config.jsonc" && -f "$dir/style.css" ]]; then
+    exec waybar -c "$dir/config.jsonc" -s "$dir/style.css" "$@"
+fi
+exec waybar "$@"

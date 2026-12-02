@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keybinding cheat sheet (SUPER+/): every shortcut, searchable, in rofi.
+# Keybinding cheat sheet (SUPER+K): every shortcut, searchable, in rofi.
 #
 # Usage: hypr-keys            show it in rofi
 #        hypr-keys --print    print it in the terminal
@@ -62,7 +62,10 @@ if [[ "${1:-}" == "--print" ]]; then
     exit 0
 fi
 
+# One quoted string per -theme-str: rofi 2.0 misparses two in one.
 printf '%s\n' "$table" | rofi -dmenu -i -p keys -no-show-icons -no-custom \
     -mesg "Type to search shortcuts · Esc to close" \
-    -theme-str 'mainbox { width: 1060px; } entry { placeholder: "Search shortcuts"; } listview { lines: 16; } element { children: [ element-text ]; padding: 6px 14px; }' \
+    -theme-str '* { font: "JetBrainsMono Nerd Font 11"; }' \
+    -theme-str 'entry { placeholder: "Search shortcuts"; }' \
+    -theme-str 'window { width: 820px; } mainbox { width: 820px; } listview { lines: 16; } element { children: [ element-text ]; padding: 4px 10px; }' \
     >/dev/null || true

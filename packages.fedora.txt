@@ -1,0 +1,74 @@
+# dnf packages installed by ./install.sh when "Fedora" is chosen.
+# One per line. Blank lines and # comments are ignored.
+# Installed without weak dependencies (install_weak_deps=False).
+# Hyprland comes from the COPR sdegler/hyprland. Not in Fedora's repos, so
+# downloaded instead: starship, pulsemixer, bluetui, JetBrainsMono Nerd Font.
+
+# Hyprland ecosystem
+hyprland
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+hyprland-guiutils
+hyprlock
+hypridle
+hyprpaper
+hyprpicker
+hyprpolkitagent
+
+# Terminal, bar, launcher + menus, notifications
+kitty
+waybar
+rofi
+rofimoji
+qalculate
+mako
+libnotify
+
+# Audio, brightness, media keys
+pipewire-pulseaudio
+wireplumber
+brightnessctl
+playerctl
+
+# Clipboard history, screenshots, color picker, screen OCR (SUPER+SHIFT+X)
+wl-clipboard
+cliphist
+grim
+slurp
+swappy
+tesseract
+tesseract-langpack-eng
+
+# Apps on keybinds / bar clicks
+btop
+nautilus
+
+# Network (Wi-Fi menu, nmtui) and Bluetooth
+NetworkManager
+NetworkManager-wifi
+NetworkManager-tui
+bluez
+
+# Calendar popup + wallpaper fade (Python GTK 3 + layer-shell)
+python3-gobject
+gtk3
+gtk-layer-shell
+python3-cairo
+
+# App passwords (VS Code, browsers), unlocked by the lock screen password
+gnome-keyring
+gnome-keyring-pam
+
+# Shell
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+lsd
+
+# Installer tooling (font download, linking)
+git
+stow
+curl
+xz
+tar
+fontconfig

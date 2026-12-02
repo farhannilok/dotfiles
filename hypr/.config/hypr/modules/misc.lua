@@ -14,6 +14,11 @@ hl.config({
         -- If hyprlock ever crashes, let a new hyprlock take over the lock
         -- (otherwise you'd be stuck on Hyprland's "lockdead" screen).
         allow_session_lock_restore = true,
+
+        -- Focusing another window while one is maximized/fullscreen (ALT+Tab):
+        -- the newly focused window takes over that space (1) instead of the
+        -- old one dropping back to tiled (2, the default).
+        on_focus_under_fullscreen = 1,
     },
 
     layers = {

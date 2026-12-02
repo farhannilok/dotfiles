@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Calendar popup under the Waybar clock (click the clock).
+
+Usage: hypr-calendar          show it, or hide it if it is showing
+       hypr-calendar --warm   start it hidden (autostart), so the first
+                              click is instant too
+       hypr-calendar --quit   stop the background process
+
+Keys:  ← →  month    ↑ ↓  year    Enter  back to today
+       s    week starts Monday / Sunday (remembered)
+       Esc / q, or a click anywhere outside the calendar: close
+Mouse: scroll on the calendar to change month.
+
+A small GTK layer-shell process (like Waybar) that stays in the background
+and only shows / hides its window, so it opens instantly. While open, an
+invisible layer covers every monitor (bar included) to catch the click that
+closes it. Colors come from the active theme's palette (themes/<name>.colors),
+re-read each time it opens, so it follows hypr-theme.
+"""
+
+import calendar
+import datetime as dt
+import os
+import signal
+import subprocess
+import sys
+
+HOME = os.path.expanduser("~")
+CFG = os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config"))
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local/state")), "yonko")
+THEMES = os.environ.get("HYPR_THEMES_DIR", os.path.join(CFG, "hypr/themes"))
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+PIDFILE = os.path.join(RUNTIME, "hypr-calendar.pid")
+PREF = os.path.join(STATE_DIR, "calendar-week-start")
+NAMESPACE = "hypr-calendar"   # layer namespace (Hyprland rules match on it)
+
+FALLBACK = {  # Tokyo Night, if no palette can be read
+    "text": "a9b1d6", "accent": "7aa2f7", "accent_fg": "1a1b26",
+    "muted": "565f89", "overlay": "414868", "surface": "1a1b26",
+}
+
+
+def read_file(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+# --- Client: talk to the background process ----------------------------------
+
+def daemon_pid():
+    try:
+        pid = int(read_file(PIDFILE).strip())
+        os.kill(pid, 0)
+        return pid
+    except (ValueError, OSError):
+        return None
+
+
+def start_daemon(show):
+    args = [sys.executable, os.path.abspath(__file__), "--daemon"] + (["--show"] if show else [])
+    subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def client(action):
+    pid = daemon_pid()
+    if action == "toggle":
+        if pid:
+            os.kill(pid, signal.SIGUSR1)
+        else:
+            start_daemon(show=True)
+    elif action == "warm":
+        if not pid:
+            start_daemon(show=False)
+    elif action == "quit":
+        if pid:
+            os.kill(pid, signal.SIGTERM)
+
+
+# --- Daemon: the GTK popup ---------------------------------------------------
+
+def palette():
+    colors = dict(FALLBACK)
+    name = read_file(os.path.join(STATE_DIR, "theme")).strip() or "tokyo-night"
+    for line in read_file(os.path.join(THEMES, f"{name}.colors")).splitlines():
+        line = line.split("#", 1)[0]
+        if "=" in line:
+            key, value = (s.strip() for s in line.split("=", 1))
+            if key in colors and len(value) == 6:
+                colors[key] = value
+    return colors
+
+
+CSS = """
+window.catcher, window.popup { background: transparent; }
+.card {
+    background: #%(surface)s;
+    border: 2px solid #%(accent)s;
+}
+.card * {
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 15px;
+    color: #%(text)s;
+}
+.title  { font-weight: bold; font-size: 16px; margin-bottom: 14px; }
+.wday   { color: #%(accent)s; font-weight: bold; }
+.day    { min-width: 44px; min-height: 34px; }
+.other  { color: #%(overlay)s; }
+.today  { background: #%(accent)s; color: #%(accent_fg)s; font-weight: bold; }
+.rule   { border-top: 1px solid #%(overlay)s; margin-top: 12px; padding-top: 10px; }
+.hint   { color: #%(muted)s; font-size: 13px; }
+"""
+
+
+def week_start():
+    return 6 if read_file(PREF).strip() == "sunday" else 0
+
+
+def save_week_start(first):
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(PREF, "w") as f:
+            f.write("sunday\n" if first == 6 else "monday\n")
+    except OSError:
+        pass
+
+
+def daemon(show_now):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("GtkLayerShell", "0.1")
+    from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+
+    with open(PIDFILE, "w") as f:
+        f.write(f"{os.getpid()}\n")
+
+    css = Gtk.CssProvider()
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    state = {"year": 0, "month": 0, "first": week_start(), "open": False}
+
+    def layer_window(css_class, monitor=None, keyboard=False):
+        win = Gtk.Window()
+        win.get_style_context().add_class(css_class)
+        visual = win.get_screen().get_rgba_visual()
+        if visual:
+            win.set_visual(visual)
+        win.set_app_paintable(True)
+        GtkLayerShell.init_for_window(win)
+        GtkLayerShell.set_namespace(win, NAMESPACE)
+        GtkLayerShell.set_layer(win, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_exclusive_zone(win, -1)   # cover the bar too
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
+                     GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(win, edge, True)
+        if monitor is not None:
+            GtkLayerShell.set_monitor(win, monitor)
+        GtkLayerShell.set_keyboard_mode(
+            win, GtkLayerShell.KeyboardMode.EXCLUSIVE if keyboard else GtkLayerShell.KeyboardMode.NONE)
+        win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        win.connect("button-press-event", lambda *_: hide() or True)
+        return win
+
+    # --- The popup: a full-screen transparent window with the card in it,
+    # on the focused monitor (the compositor picks it when it is shown).
+    popup = layer_window("popup", keyboard=True)
+    popup.add_events(Gdk.EventMask.KEY_PRESS_MASK)
+
+    card = Gtk.EventBox()                     # swallows clicks on the card
+    card.get_style_context().add_class("card")
+    card.set_halign(Gtk.Align.CENTER)
+    card.set_valign(Gtk.Align.START)
+    card.set_margin_top(38)                   # just under the 30px bar
+    card.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
+    popup.add(card)
+
+    column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    # Inner spacing as margins: GTK 3 ignores CSS padding on an EventBox.
+    column.set_margin_top(18)
+    column.set_margin_bottom(14)
+    column.set_margin_start(34)
+    column.set_margin_end(34)
+    card.add(column)
+
+    title = Gtk.Label()
+    title.get_style_context().add_class("title")
+    column.pack_start(title, False, False, 0)
+
+    grid = Gtk.Grid(column_homogeneous=True, row_spacing=4, column_spacing=6)
+    column.pack_start(grid, False, False, 0)
+    heads = []
+    for col in range(7):
+        lab = Gtk.Label()
+        lab.get_style_context().add_class("wday")
+        lab.get_style_context().add_class("day")
+        grid.attach(lab, col, 0, 1, 1)
+        heads.append(lab)
+    days = []
+    for row in range(6):
+        for col in range(7):
+            lab = Gtk.Label()
+            lab.get_style_context().add_class("day")
+            grid.attach(lab, col, row + 1, 1, 1)
+            days.append(lab)
+
+    rule = Gtk.Box()
+    rule.get_style_context().add_class("rule")
+    hint = Gtk.Label(label="←→ mo   ↑↓ yr   ↵ today   s week")
+    hint.get_style_context().add_class("hint")
+    rule.pack_start(hint, True, True, 0)
+    column.pack_start(rule, False, False, 0)
+
+    # --- Click catchers for the other monitors (the popup covers its own).
+    catchers = []
+
+    def make_catchers():
+        for win in catchers:
+            win.destroy()
+        catchers.clear()
+        display = Gdk.Display.get_default()
+        for i in range(display.get_n_monitors()):
+            win = layer_window("catcher", monitor=display.get_monitor(i))
+            win.set_size_request(1, 1)
+            catchers.append(win)
+
+    def render():
+        first, year, month = state["first"], state["year"], state["month"]
+        today = dt.date.today()
+        title.set_text(f"{calendar.month_name[month]} {year}")
+        for i, lab in enumerate(heads):
+            lab.set_text(calendar.day_abbr[(first + i) % 7])
+        weeks = calendar.Calendar(firstweekday=first).monthdatescalendar(year, month)
+        while len(weeks) < 6:                 # always 6 rows: fixed size
+            last = weeks[-1][-1]
+            weeks.append([last + dt.timedelta(days=i) for i in range(1, 8)])
+        for lab, day in zip(days, (d for week in weeks for d in week)):
+            lab.set_text(str(day.day))
+            ctx = lab.get_style_context()
+            for cls in ("other", "today"):
+                ctx.remove_class(cls)
+            if day == today:
+                ctx.add_class("today")
+            elif day.month != month:
+                ctx.add_class("other")
+
+    def shift_month(delta):
+        index = state["year"] * 12 + state["month"] - 1 + delta
+        state["year"], state["month"] = divmod(index, 12)
+        state["month"] += 1
+        render()
+
+    def show():
+        today = dt.date.today()
+        state["year"], state["month"] = today.year, today.month
+        css.load_from_data((CSS % palette()).encode())
+        render()
+        make_catchers()                       # monitors may have changed
+        for win in catchers:
+            win.show_all()
+        popup.show_all()                      # last: on top, gets the keyboard
+        state["open"] = True
+
+    def hide():
+        popup.hide()
+        for win in catchers:
+            win.hide()
+        state["open"] = False
+
+    def toggle():
+        hide() if state["open"] else show()
+        return GLib.SOURCE_CONTINUE
+
+    def on_key(_win, event):
+        key = Gdk.keyval_name(event.keyval)
+        if key in ("Escape", "q"):
+            hide()
+        elif key in ("Left", "h"):
+            shift_month(-1)
+        elif key in ("Right", "l"):
+            shift_month(1)
+        elif key in ("Up", "k"):
+            shift_month(-12)
+        elif key in ("Down", "j"):
+            shift_month(12)
+        elif key in ("Return", "KP_Enter", "t"):
+            today = dt.date.today()
+            state["year"], state["month"] = today.year, today.month
+            render()
+        elif key == "s":
+            state["first"] = 6 if state["first"] == 0 else 0
+            save_week_start(state["first"])
+            render()
+        return True
+
+    def on_scroll(_widget, event):
+        if event.direction == Gdk.ScrollDirection.UP:
+            shift_month(-1)
+        elif event.direction == Gdk.ScrollDirection.DOWN:
+            shift_month(1)
+        elif event.direction == Gdk.ScrollDirection.SMOOTH:
+            _, _, dy = event.get_scroll_deltas()
+            if abs(dy) >= 0.5:
+                shift_month(1 if dy > 0 else -1)
+        return True
+
+    popup.connect("key-press-event", on_key)
+    card.connect("button-press-event", lambda *_: True)
+    card.connect("scroll-event", on_scroll)
+
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, toggle)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, lambda: Gtk.main_quit() or False)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, lambda: Gtk.main_quit() or False)
+
+    if show_now:
+        show()
+    try:
+        Gtk.main()
+    finally:
+        if read_file(PIDFILE).strip() == str(os.getpid()):
+            os.remove(PIDFILE)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if "--daemon" in args:
+        daemon(show_now="--show" in args)
+    elif args in ([], ["toggle"]):
+        client("toggle")
+    elif args == ["--warm"]:
+        client("warm")
+    elif args == ["--quit"]:
+        client("quit")
+    else:
+        print(__doc__.strip())

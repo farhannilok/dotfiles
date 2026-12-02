@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Start the Hyprland session on the console (boot to the lock screen).
+#
+# Usage: hypr-session      (run by ~/.zprofile on tty1 via exec; not by hand)
+#
+# ~/.zprofile replaces the tty1 login shell with this script, so there is never
+# an interactive shell on tty1: when Hyprland ends (log out, crash), this
+# script ends, the login session ends, and getty logs in again -> Hyprland
+# starts locked again. Being a plain script (no job control), Hyprland stays
+# the console's foreground process and can't be stopped by the terminal.
+#
+# Autologin is fast, so it first waits for the GPU. If Hyprland fails right
+# away it retries twice; everything is logged to
+# ~/.local/state/yonko/hyprland-start.log.
+
+trap '' INT TSTP QUIT          # Ctrl+C / Ctrl+Z / Ctrl+\ do nothing here
+
+LOG="${XDG_STATE_HOME:-$HOME/.local/state}/yonko/hyprland-start.log"
+mkdir -p "$(dirname "$LOG")"
+export YONKO_LOCK_ON_START=1   # modules/autostart.lua: open hyprlock first
+
+launch() {
+    if command -v start-hyprland >/dev/null; then
+        start-hyprland
+    else
+        Hyprland
+    fi
+}
+
+for try in 1 2 3; do
+    # Wait (up to 10 s) for a GPU device, then for udev to finish with it.
+    for _ in $(seq 50); do
+        compgen -G '/dev/dri/card*' >/dev/null && break
+        sleep 0.2
+    done
+    command -v udevadm >/dev/null && udevadm settle --timeout=5 2>/dev/null
+
+    start=$SECONDS
+    echo "=== $(date '+%F %T') attempt $try (tty=$(tty 2>/dev/null) vt=${XDG_VTNR:-})" >> "$LOG"
+    launch 2>> "$LOG"
+    rc=$?
+    echo "exit=$rc after $(( SECONDS - start ))s" >> "$LOG"
+
+    (( SECONDS - start >= 20 )) && exit 0      # a normal session that ended
+    echo "Hyprland stopped after $(( SECONDS - start ))s (attempt $try/3). Log: $LOG"
+    sleep 3
+done
+
+echo "Hyprland failed to start 3 times. Log: $LOG"
+echo "Log in on another TTY (Ctrl+Alt+F2) to look. Retrying in 30 s."
+sleep 30
+exit 1

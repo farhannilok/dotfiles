@@ -1,0 +1,54 @@
+# Tokyo Night, after Omarchy's tokyo-night theme (colors.toml): deep navy
+# background, blue accent, the classic Tokyo Night ANSI set.
+# Unlike light/dark this theme also switches layouts: `layout = omarchy`
+# picks waybar/.config/waybar/omarchy/ for the bar and
+# themes/templates/layouts/omarchy/rofi.rasi for the launcher.
+# Format: key = value (hex without "#"). Run `hypr-theme apply` after editing.
+
+color_scheme = prefer-dark    # GTK / browsers / Electron
+layout       = omarchy        # bar + launcher layout (default: the yonko one)
+
+# --- UI ---------------------------------------------------------------------
+base      = 1a1b26   # desktop background
+surface   = 1a1b26   # windows, panels, terminal background
+surface2  = 24283b   # header bars, sidebars
+raised    = 24283b   # cards, popovers
+overlay   = 414868   # inactive borders
+bar_bg    = 24283b   # Waybar background (a grey-blue step above the desktop)
+bar_border = 24283b  # no visible line under the bar
+
+border    = 7aa2f7   # active window border (Omarchy: the accent)
+frame     = 7aa2f7   # notification / panel borders
+muted     = 565f89   # placeholders, empty workspaces
+subtext   = 9aa5ce   # secondary text
+text      = a9b1d6   # primary text (Omarchy's foreground)
+accent    = 7aa2f7   # selection, active workspace
+accent_fg = 1a1b26   # text on accent
+sel_bg    = 33467c   # text selection (terminal)
+sel_fg    = c0caf5
+shadow    = 000000
+
+# --- Status -----------------------------------------------------------------
+green     = 9ece6a
+red       = f7768e
+yellow    = e0af68
+blue      = 7aa2f7
+on_status = 1a1b26
+
+# --- Terminal ANSI colors (Omarchy tokyo-night colors.toml) -----------------
+c0  = 32344a
+c1  = f7768e
+c2  = 9ece6a
+c3  = e0af68
+c4  = 7aa2f7
+c5  = ad8ee6
+c6  = 449dab
+c7  = 787c99
+c8  = 444b6a
+c9  = ff7a93
+c10 = b9f27c
+c11 = ff9e64
+c12 = 7da6ff
+c13 = bb9af7
+c14 = 0db9d7
+c15 = acb0d0
