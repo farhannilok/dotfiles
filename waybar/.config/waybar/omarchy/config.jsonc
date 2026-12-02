@@ -1,0 +1,161 @@
+// Waybar, Omarchy layout (used by themes with `layout = omarchy`, e.g.
+// tokyo-night). After Omarchy's config/waybar/config.jsonc: thin 30px bar,
+// logo + numbered workspaces left, day and time center, icon-only status
+// right. Started by hypr-waybar; colors from ../theme.css (hypr-theme).
+{
+    "layer": "top",
+    "position": "top",
+    "spacing": 0,
+    "height": 30,
+
+    "modules-left": ["custom/logo", "hyprland/workspaces"],
+    "modules-center": ["clock", "custom/notifications"],
+    "modules-right": ["privacy", "tray", "custom/clipboard", "bluetooth", "network", "pulseaudio", "pulseaudio#mic", "cpu", "memory", "battery"],
+
+    // Privacy: appears only while the mic or screen sharing is in use
+    // (same as the dark theme's bar).
+    "privacy": {
+        "icon-size": 14,
+        "icon-spacing": 6,
+        "transition-duration": 200,
+        "modules": [
+            { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 20 },
+            { "type": "audio-in",    "tooltip": true, "tooltip-icon-size": 20 }
+        ]
+    },
+
+    // Logo: click = app launcher, right-click = power menu.
+    "custom/logo": {
+        "format": "",
+        "tooltip-format": "Apps (SUPER+SPACE)\nright-click: power menu",
+        "on-click": "rofi -show drun",
+        "on-click-right": "$HOME/.local/bin/hypr-power menu"
+    },
+
+    // Numbers; the active workspace is a filled square. Which workspaces
+    // appear comes from Hyprland's workspace rules, per monitor.
+    "hyprland/workspaces": {
+        "on-click": "activate",
+        "format": "{icon}",
+        "format-icons": {
+            "default": "",
+            "1": "1", "2": "2", "3": "3", "4": "4", "5": "5",
+            "6": "6", "7": "7", "8": "8", "9": "9", "10": "0",
+            "active": "󱓻"
+        },
+        "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+        "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+    },
+
+    // Click: calendar popup (hypr-calendar; arrows change month/year).
+    "clock": {
+        "format": "{:L%A %I:%M %p}  󰃭",
+        "tooltip": false,
+        "on-click": "$HOME/.local/bin/hypr-calendar"
+    },
+
+    // Bell next to the clock; turns red in do-not-disturb (hypr-notify).
+    "custom/notifications": {
+        "exec": "$HOME/.local/bin/hypr-notify status",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "$HOME/.local/bin/hypr-notify dnd",
+        "on-click-right": "$HOME/.local/bin/hypr-notify dismiss-all",
+        "on-click-middle": "$HOME/.local/bin/hypr-notify restore",
+        "exec-on-event": true
+    },
+
+    // Tray icons from apps (Slack, Chrome...); hidden when empty.
+    "tray": { "icon-size": 16, "spacing": 12, "show-passive-items": true },
+
+    // Clipboard history (cliphist): click to open it in rofi.
+    "custom/clipboard": {
+        "format": "󰅌",
+        "tooltip-format": "Clipboard history · click to open (SUPER+SHIFT+V)\nIn the list: Enter copies · Shift+Delete removes",
+        "on-click": "$HOME/.local/bin/hypr-clipboard"
+    },
+
+    "bluetooth": {
+        "format": "󰂯",
+        "format-off": "󰂲",
+        "format-disabled": "󰂲",
+        "format-connected": "󰂱",
+        "format-no-controller": "",
+        "tooltip-format": "Devices connected: {num_connections}",
+        "on-click": "if command -v bluetui >/dev/null; then kitty --class hypr-bluetui -e bluetui; elif command -v blueman-manager >/dev/null; then blueman-manager; else kitty --class hypr-bluetui -e bluetoothctl; fi"
+    },
+
+    "network": {
+        "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+        "format": "{icon}",
+        "format-wifi": "{icon}",
+        "format-ethernet": "󰈀",
+        "format-disconnected": "󰖪",
+        "tooltip-format-wifi": "{essid} ({frequency} GHz) · {ipaddr}\nclick: Wi-Fi menu · right-click: settings",
+        "tooltip-format-ethernet": "{ifname} · {ipaddr}\nclick: Wi-Fi menu · right-click: settings",
+        "tooltip-format-disconnected": "Disconnected",
+        "interval": 3,
+        "on-click": "$HOME/.local/bin/hypr-wifi",
+        "on-click-right": "kitty --class hypr-nmtui -e nmtui"
+    },
+
+    // Speakers: scroll = volume, click = mute, right-click = mixer.
+    // Icons wrapped in 12pt (= 16px, like the other icons); the % is 14px.
+    "pulseaudio": {
+        "format": "{volume}% <span size='12pt'>{icon}</span>",
+        "format-muted": "<span size='12pt'>󰝟</span>",
+        "format-icons": { "headphone": "", "headset": "", "default": ["󰕿", "󰖀", "󰕾"] },
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+        "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
+        "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+        "on-click-right": "kitty --class hypr-mixer -e pulsemixer",
+        "tooltip-format": "{desc} · scroll: volume · click: mute · right-click: mixer"
+    },
+
+    // Microphone: same controls, for the default input.
+    "pulseaudio#mic": {
+        "format": "{format_source}",
+        "format-source": "{volume}% <span size='12pt'>󰍬</span>",
+        "format-source-muted": "<span size='12pt'>󰍭</span>",
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+        "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SOURCE@ 5%+",
+        "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-",
+        "on-click-right": "kitty --class hypr-mixer -e pulsemixer",
+        "tooltip-format": "{source_desc} · scroll: volume · click: mute · right-click: mixer"
+    },
+
+    "cpu": {
+        "interval": 5,
+        "format": "󰍛",
+        "tooltip-format": "CPU {usage}% · click: btop",
+        "states": { "critical": 90 },
+        "on-click": "kitty --class hypr-top -e btop"
+    },
+
+    // RAM: only shows up when it runs high.
+    "memory": {
+        "interval": 15,
+        "format": "",
+        "format-warning": "{percentage}% 󰍛",
+        "format-critical": "{percentage}% 󰍛",
+        "states": { "warning": 80, "critical": 92 },
+        "tooltip-format": "RAM {used:0.1f} / {total:0.1f} GiB",
+        "on-click": "kitty --class hypr-top -e btop"
+    },
+
+    // Hidden automatically on machines without a battery.
+    "battery": {
+        "format": "{capacity}% {icon}",
+        "format-discharging": "{icon}",
+        "format-charging": "{icon}",
+        "format-plugged": "",
+        "format-full": "󰂅",
+        "format-icons": { "charging": ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"], "default": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"] },
+        "tooltip-format-discharging": "{power:>1.0f}W↓ {capacity}%",
+        "tooltip-format-charging": "{power:>1.0f}W↑ {capacity}%",
+        "interval": 5,
+        "on-click": "$HOME/.local/bin/hypr-power menu",
+        "states": { "warning": 20, "critical": 10 }
+    }
+}

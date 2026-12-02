@@ -1,0 +1,72 @@
+# pacman packages installed by ./install.sh when "Arch Linux" is chosen.
+# One per line. Blank lines and # comments are ignored.
+# Everything is in the official repos; installed with --needed.
+
+# Hyprland ecosystem
+hyprland
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+hyprland-guiutils
+hyprlock
+hypridle
+hyprpaper
+hyprpicker
+hyprpolkitagent
+
+# Terminal, bar, launcher + menus, notifications
+kitty
+waybar
+rofi
+rofimoji
+libqalculate
+mako
+libnotify
+
+# Audio, brightness, media keys; mixer on the volume right-click
+pipewire-pulse
+wireplumber
+brightnessctl
+playerctl
+pulsemixer
+
+# Clipboard history, screenshots, color picker, screen OCR (SUPER+SHIFT+X)
+wl-clipboard
+cliphist
+grim
+slurp
+swappy
+tesseract
+tesseract-data-eng
+
+# Apps on keybinds / bar clicks
+btop
+nautilus
+
+# Network (Wi-Fi menu, nmtui) and Bluetooth
+networkmanager
+bluez
+bluez-utils
+bluetui
+
+# Calendar popup + wallpaper fade (Python GTK 3 + layer-shell)
+python-gobject
+gtk3
+gtk-layer-shell
+python-cairo
+
+# App passwords (VS Code, browsers), unlocked by the lock screen password
+gnome-keyring
+
+# Shell + font
+zsh
+starship
+zsh-autosuggestions
+zsh-syntax-highlighting
+lsd
+ttf-jetbrains-mono-nerd
+
+# Installer tooling
+git
+stow
+curl
+fontconfig

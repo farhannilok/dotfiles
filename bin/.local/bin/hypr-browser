@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Open the web browser (SUPER+SHIFT+B).
+#
+# Usage: hypr-browser [url...]
+#
+# Chromium if it's installed (./install.sh offers it), otherwise the system's
+# default browser (xdg-settings), otherwise any known browser on PATH.
+
+for b in chromium chromium-browser; do
+    command -v "$b" >/dev/null && exec "$b" "$@"
+done
+
+desktop="$(xdg-settings get default-web-browser 2>/dev/null)"
+if [[ -n "$desktop" ]]; then
+    IFS=: read -r -a dirs <<< "${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for d in "${dirs[@]}" /var/lib/flatpak/exports/share; do
+        f="$d/applications/$desktop"
+        [[ -f "$f" ]] && exec gio launch "$f" "$@"
+    done
+fi
+
+for b in google-chrome-stable firefox brave-browser; do
+    command -v "$b" >/dev/null && exec "$b" "$@"
+done
+notify-send -a Browser "No browser found" "Install one, e.g. re-run ./install.sh and pick Chromium."
