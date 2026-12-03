@@ -55,6 +55,9 @@ gtk3
 gtk-layer-shell
 python3-cairo
 
+# Cursor theme (GNOME Adwaita)
+adwaita-cursor-theme
+
 # App passwords (VS Code, browsers), unlocked by the lock screen password
 gnome-keyring
 gnome-keyring-pam

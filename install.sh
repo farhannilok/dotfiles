@@ -583,6 +583,8 @@ set_fonts() {
     (( DRY_RUN )) && return 0
     command -v gsettings >/dev/null || return 0
     gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrainsMono Nerd Font 11' 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface cursor-theme 'Adwaita' 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface cursor-size 24 2>/dev/null || true
     if ! have_nerd_font; then
         warn "JetBrainsMono Nerd Font isn't installed: icons in the bar and terminal will be missing."
     fi

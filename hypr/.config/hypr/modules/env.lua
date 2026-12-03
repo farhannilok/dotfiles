@@ -1,5 +1,9 @@
 -- See https://wiki.hypr.land/configuring/core/environment-variables/
 
+-- Cursor: Adwaita (GNOME's own, from adwaita-icon-theme / adwaita-cursors).
+-- No hyprcursor build of it exists, so Hyprland uses the XCursor theme.
+-- GTK apps read the gsettings key set by install.sh (cursor-theme).
+hl.env("XCURSOR_THEME", "Adwaita")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
