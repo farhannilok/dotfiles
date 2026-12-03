@@ -21,6 +21,14 @@ hl.config({
         on_focus_under_fullscreen = 1,
     },
 
+    render = {
+        -- Don't switch a monitor into HDR / wide-gamut mode when a fullscreen
+        -- video asks for it: on monitors that claim HDR but are 8-bit (most
+        -- budget ones) that means a slow mode change in and out of fullscreen
+        -- and washed-out gray colors. Set to 1 on a real HDR monitor.
+        cm_auto_hdr = 0,
+    },
+
     layers = {
         allow_new_top_layers_over_existing_fullscreen = true, -- Set to false to make newly mapped top layers render below existing covering fullscreen window
     },
