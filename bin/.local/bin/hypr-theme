@@ -176,13 +176,15 @@ apply() {  # $1 = theme, $2 = reload (1/0)
     fi
 
     if (( reload )); then
-        # A different bar layout means different Waybar files: restart it
-        # (hypr-reload starts it again through hypr-waybar).
+        # A different bar layout means different Waybar files: restart it.
+        # Start the new one right away (not after the config check in
+        # hypr-reload), so the bar is gone for as short a time as possible.
         if [[ "$(layout_of "$name")" != "$old_layout" ]] && pgrep -x waybar >/dev/null; then
             pkill -x waybar
-            for _ in {1..20}; do pgrep -x waybar >/dev/null || break; sleep 0.1; done
+            for _ in {1..40}; do pgrep -x waybar >/dev/null || break; sleep 0.025; done
+            setsid -f "$HERE/hypr-waybar" >/dev/null 2>&1
         fi
-        "$HERE/hypr-reload" --quiet || true
+        "$HERE/hypr-reload" --quiet --keep-waybar || true
         command -v notify-send >/dev/null && notify-send -u low -a hypr-theme "Theme: $name" 2>/dev/null || true
     fi
 }

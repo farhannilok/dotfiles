@@ -4,6 +4,9 @@
 // right. Started by hypr-waybar; colors from ../theme.css (hypr-theme).
 {
     "layer": "top",
+    // Re-read style.css and the theme.css it imports when they change, so a
+    // theme switch recolors the bar without rebuilding its modules.
+    "reload_style_on_change": true,
     "position": "top",
     "spacing": 0,
     "height": 30,
@@ -17,7 +20,7 @@
     "privacy": {
         "icon-size": 14,
         "icon-spacing": 6,
-        "transition-duration": 200,
+        "transition-duration": 0,
         "modules": [
             { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 20 },
             { "type": "audio-in",    "tooltip": true, "tooltip-icon-size": 20 }

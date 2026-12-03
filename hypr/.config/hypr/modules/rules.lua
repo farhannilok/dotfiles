@@ -90,6 +90,14 @@ hl.layer_rule({
     no_anim = true,
 })
 
+-- Waybar: no fade when it starts or restarts (theme switch to another bar
+-- layout), so the new bar replaces the old one in one frame.
+hl.layer_rule({
+    name    = "waybar-no-anim",
+    match   = { namespace = "^waybar$" },
+    no_anim = true,
+})
+
 -- Wallpaper cross-fade (hypr-wallpaper): it fades itself; no open/close
 -- animation from Hyprland, or the old image would visibly slide.
 hl.layer_rule({

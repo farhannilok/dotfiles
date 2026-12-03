@@ -137,12 +137,14 @@ window#waybar {
     border-radius: 4px;
 }
 
-/* Mic / screen in use: the most prominent pill, on purpose. */
 #privacy {
     background: @accent;
     color: @accent_fg;
     padding: 0 8px;
     border-radius: 6px;
+    /* Stay invisible for the bar's first moments: Waybar briefly shows every
+     * icon, then an empty pill, before it has read PipeWire. */
+    animation: privacy-settle 150ms ease-out 700ms both;
 }
 
 /* CPU + RAM in one pill: the group is the pill, the modules sit inside. */
@@ -235,6 +237,11 @@ menu separator {
     background: @overlay;
     min-height: 1px;
     margin: 4px 6px;
+}
+
+@keyframes privacy-settle {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 
 /* --- Tooltips ----------------------------------------------------------- */

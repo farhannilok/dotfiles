@@ -2,6 +2,7 @@
 # Start Waybar with the active theme's bar layout.
 #
 # Usage: hypr-waybar [waybar args...]
+#        hypr-waybar --privacy-nudge
 #
 # A theme whose palette (themes/<name>.colors) sets `layout = <name>` gets
 # ~/.config/waybar/<name>/config.jsonc + style.css (e.g. tokyo-night uses
@@ -22,8 +23,48 @@ if [[ -n "$theme" && -f "$THEMES/$theme.colors" ]]; then
     layout="$(sed -n 's/^[[:space:]]*layout[[:space:]]*=[[:space:]]*\([A-Za-z0-9_-]*\).*/\1/p' "$THEMES/$theme.colors" | head -n1)"
 fi
 
+# Waybar's privacy module (mic / screen-share icons) leaves its icons hidden
+# when a stream is already running at startup: the first update only
+# initializes it, and the icons show on the next PipeWire event, which can
+# take seconds. Cause one shortly after start: set the mute state of the
+# running audio streams to what it already is (changes nothing audible).
+privacy_nudge() {
+    command -v pw-dump >/dev/null && command -v wpctl >/dev/null || return 0
+    local ids id delay
+    for delay in 0.4 0.4 0.7; do
+        sleep "$delay"
+        ids="$(pw-dump 2>/dev/null | python3 -c '
+import json, sys
+for o in json.load(sys.stdin):
+    i = o.get("info") or {}
+    mc = (i.get("props") or {}).get("media.class", "")
+    if mc.startswith(("Stream/Input/Audio", "Stream/Output/Audio")) and i.get("state") == "running":
+        print(o["id"])' 2>/dev/null)" || return 0
+        [[ -n "$ids" ]] || return 0
+        for id in $ids; do
+            if wpctl get-volume "$id" 2>/dev/null | grep -q MUTED; then
+                wpctl set-mute "$id" 1
+            else
+                wpctl set-mute "$id" 0
+            fi
+        done >/dev/null 2>&1
+    done
+}
+# `hypr-waybar --privacy-nudge`: only nudge (hypr-reload, after reloading Waybar).
+if [[ "${1:-}" == --privacy-nudge ]]; then
+    privacy_nudge
+    exit 0
+fi
+privacy_nudge </dev/null >/dev/null 2>&1 &
+disown
+
+# Run from the style's own folder: Waybar's style watcher
+# (reload_style_on_change) resolves @import paths like "../theme.css" from
+# the working directory, the same way GTK resolves them from style.css.
 dir="$CFG/waybar/$layout"
 if [[ -n "$layout" && -f "$dir/config.jsonc" && -f "$dir/style.css" ]]; then
+    cd "$dir" || true
     exec waybar -c "$dir/config.jsonc" -s "$dir/style.css" "$@"
 fi
+cd "$CFG/waybar" 2>/dev/null || true
 exec waybar "$@"

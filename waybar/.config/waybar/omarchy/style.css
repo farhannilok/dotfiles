@@ -107,6 +107,9 @@
     color: @accent_fg;
     padding: 0 8px;
     margin-right: 12px;
+    /* Stay invisible for the bar's first moments: Waybar briefly shows every
+     * icon, then an empty pill, before it has read PipeWire. */
+    animation: privacy-settle 150ms ease-out 700ms both;
 }
 
 /* The "*" rule above paints every widget with the bar color; let the pill's
@@ -114,6 +117,11 @@
 #privacy * {
     background-color: transparent;
     color: @accent_fg;
+}
+
+@keyframes privacy-settle {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 
 /* --- Tooltips and tray menus -------------------------------------------- */

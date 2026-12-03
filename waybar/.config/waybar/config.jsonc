@@ -2,6 +2,9 @@
 // Docs: https://github.com/Alexays/Waybar/wiki
 {
     "layer": "top",
+    // Re-read style.css and the theme.css it imports when they change, so a
+    // theme switch recolors the bar without rebuilding its modules.
+    "reload_style_on_change": true,
     "position": "top",
     // Edge-to-edge bar with its own background and a bottom line
     // (style.css); 34 = 26px pills + 4px above and below.
@@ -39,7 +42,7 @@
     "privacy": {
         "icon-size": 14,
         "icon-spacing": 6,
-        "transition-duration": 200,
+        "transition-duration": 0,
         "modules": [
             { "type": "screenshare", "tooltip": true, "tooltip-icon-size": 20 },
             { "type": "audio-in",    "tooltip": true, "tooltip-icon-size": 20 }
