@@ -36,6 +36,7 @@
     // appear comes from Hyprland's workspace rules, per monitor.
     "hyprland/workspaces": {
         "on-click": "activate",
+        "tooltip": false,
         "format": "{icon}",
         "format-icons": {
             "default": "",

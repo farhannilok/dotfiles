@@ -18,6 +18,7 @@
     // (modules/layouts.lua, hosts/<hostname>.lua), per monitor.
     "hyprland/workspaces": {
         "format": "",
+        "tooltip": false,
         // Hyprland's Lua config uses hl.dsp.* dispatchers.
         "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
         "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
